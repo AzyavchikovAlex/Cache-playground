@@ -10,7 +10,7 @@
 #include "cache_interface.h"
 
 template<typename K>
-class LIRSCache : public Cache<K> {
+class LIRSCache : public KeyReplacementPolicy<K> {
  private:
   static constexpr size_t kMaxHistorySizeRatio{2};
   size_t max_hir_keys_count_{0};
@@ -145,11 +145,11 @@ class LIRSCache : public Cache<K> {
       max_history_size(kMaxHistorySizeRatio * size) {
     if (size < 2) {
       throw std::runtime_error{
-          std::format("Too small (= {}) size for DLIRSCache cache", size)};
+          std::format("Too small size (= {}) for DLIRSCache cache", size)};
     }
   }
 
-  void Insert(const K& key) override {
+  void Touch(const K& key) override {
     auto [it, ok] = keys_info_.insert({key, KeyInfo{}});
     auto& [_, info] = *it;
     if (!ok) {
@@ -173,19 +173,15 @@ class LIRSCache : public Cache<K> {
     PruneQueue();
   }
 
-  void Touch(const K& key) override {
-    auto info_it = keys_info_.find(key);
-
-    if (info_it == keys_info_.end() ||
-        info_it->second.state == KeyState::DELETED) {
-      throw std::runtime_error{std::format("Key {} is not present", key)};
-    }
-    TouchInternal(info_it->first, info_it->second);
-  }
-
   bool Contains(const K& key) const override {
     auto info_it = keys_info_.find(key);
     return info_it != keys_info_.end()
         && info_it->second.state != KeyState::DELETED;
+  }
+
+  void Resize(size_t new_size) override {
+    if (new_size != max_hir_keys_count_ + max_lir_keys_count_) {
+      throw std::runtime_error{"Not implemented"};
+    }
   }
 };

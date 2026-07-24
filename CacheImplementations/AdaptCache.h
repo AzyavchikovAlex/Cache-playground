@@ -5,7 +5,7 @@
 #include "cache_interface.h"
 
 template<typename K>
-class AdaptCache : public NewCache<K> {
+class AdaptCache : public KeyReplacementPolicy<K> {
  private:
   struct PolicyInfo {
     std::shared_ptr<KeyReplacementPolicy<K>> policy;
@@ -131,27 +131,12 @@ class AdaptCache : public NewCache<K> {
     }
   }
 
-  bool Get(const K& key) override {
+  void Touch(const K& key) override {
     bool is_present = data_.contains(key);
 
-    for (auto& policy_info : policies_) {
-      policy_info.hit_count += policy_info.policy->Contains(key);
-      if (is_present) {
-        policy_info.ghost_keys.erase(key);
-        policy_info.policy->Touch(key);
-      }
-    }
-    CompleteEpoch();
-
-    return is_present;
-  }
-
-  void Set(const K& key) override {
-    bool is_present = data_.contains(key);
-
-    // touch key
     data_.insert(key);
     for (auto& info : policies_) {
+      info.hit_count += info.policy->Contains(key);
       info.ghost_keys.erase(key);
       info.policy->Touch(key);
     }
@@ -170,6 +155,18 @@ class AdaptCache : public NewCache<K> {
       for (auto& info : policies_) {
         info.ghost_keys.erase(erasing_key);
       }
+    }
+
+    CompleteEpoch();
+  }
+
+  bool Contains(const K& key) const override {
+    return data_.contains(key);
+  }
+
+  void Resize(size_t new_size) override {
+    if (new_size != max_cache_size_) {
+      throw std::runtime_error{"Not implemented"};
     }
   }
 };

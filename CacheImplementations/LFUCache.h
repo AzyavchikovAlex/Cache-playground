@@ -7,7 +7,7 @@
 #include "cache_interface.h"
 
 template<typename K>
-class LFUCache : public Cache<K> {
+class LFUCache : public KeyReplacementPolicy<K> {
  private:
   struct BucketInfo {
     int64_t frequency{0};
@@ -79,17 +79,7 @@ class LFUCache : public Cache<K> {
     return size_;
   }
 
-  void Resize(size_t new_size) {
-    if (new_size == 0) {
-      throw std::runtime_error{"Zero new_size for LFU cache is invalid"};
-    }
-    while (Size() > new_size) {
-      EvictKey();
-    }
-    max_size_ = new_size;
-  }
-
-  void Insert(const K& key) override {
+  void Touch(const K& key) override {
     if (auto it = keys_info_.find(key); it != keys_info_.end()) {
       TouchInternal(it);
       return;
@@ -125,15 +115,17 @@ class LFUCache : public Cache<K> {
     }
   }
 
-  void Touch(const K& key) override {
-    if (auto it = keys_info_.find(key); it != keys_info_.end()) {
-      TouchInternal(it);
-    } else {
-      throw std::runtime_error{std::format("Key {} is not present", key)};
-    }
-  }
-
   bool Contains(const K& key) const override {
     return keys_info_.contains(key);
+  }
+
+  void Resize(size_t new_size) override {
+    if (new_size == 0) {
+      throw std::runtime_error{"Zero new_size for LFU cache is invalid"};
+    }
+    while (Size() > new_size) {
+      EvictKey();
+    }
+    max_size_ = new_size;
   }
 };

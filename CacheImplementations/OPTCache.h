@@ -15,7 +15,7 @@
 
 // offline algo, that requires future knowledge in constructor
 template<typename K>
-class OPTCache : public Cache<K> {
+class OPTCache : public KeyReplacementPolicy<K> {
  private:
   std::unordered_map<K, std::vector<int64_t>> future_accesses_;
   struct KeyInfo {
@@ -29,6 +29,13 @@ class OPTCache : public Cache<K> {
   size_t max_size{0};
 
  private:
+
+  void PruneCache() {
+    if (cache_.size() >= max_size) {
+      keys_info_.erase(cache_.begin()->key);
+      cache_.erase(cache_.begin());
+    }
+  }
 
   void TouchInternal(const K& key) {
     auto times_it = future_accesses_.find(key);
@@ -53,10 +60,7 @@ class OPTCache : public Cache<K> {
     }
 
     // prune cache
-    if (cache_.size() >= max_size) {
-      keys_info_.erase(cache_.begin()->key);
-      cache_.erase(cache_.begin());
-    }
+    PruneCache();
 
     // insert
     auto cache_it = cache_.insert(KeyInfo{
@@ -93,15 +97,18 @@ class OPTCache : public Cache<K> {
   }
 
   // not always inserts into cache! (e.g., if the key is never touched in the future)
-  void Insert(const K& key) override {
-    TouchInternal(key);
-  }
-
   void Touch(const K& key) override {
     TouchInternal(key);
   }
 
   bool Contains(const K& key) const override {
     return keys_info_.contains(key);
+  }
+
+  void Resize(size_t new_size) override {
+    if (new_size < 1) {
+      throw std::runtime_error{"Zero size for OPT cache is invalid"};
+    }
+    PruneCache();
   }
 };

@@ -84,7 +84,7 @@ int main(int argc, char* argv[]) {
     auto cache_factory =
         [size, &cache_name, &any_dataset = dataset]<typename T>() -> AnyCache {
           if (cache_name == "lru") {
-            return std::shared_ptr<LRUCache<T>>(new LRUCache<T>(size));
+            return std::shared_ptr<LRUPolicy<T>>(new LRUPolicy<T>(size));
           } else if (cache_name == "lfu") {
             return std::shared_ptr<LFUCache<T>>(new LFUCache<T>(size));
           } else if (cache_name == "lrfu") {
@@ -96,11 +96,11 @@ int main(int argc, char* argv[]) {
           } else if (cache_name == "dlirs") {
             return std::shared_ptr<DLIRSCache<T>>(new DLIRSCache<T>(size));
           } else if (cache_name == "lirs2") {
-            return std::shared_ptr<LIRS2Cache<T>>(new LIRS2Cache<T>(size));
+            return std::shared_ptr<LIRS2Policy<T>>(new LIRS2Policy<T>(size));
           } else if (cache_name == "adapt-lirs2-lru") {
             auto lru = std::shared_ptr<LRUPolicy<int64_t>>(new LRUPolicy<int64_t>(size));
             auto lirs2 = std::shared_ptr<LIRS2Policy<int64_t>>(new LIRS2Policy<int64_t>(size));
-            return std::shared_ptr<NewCache<int64_t>>(new AdaptCache<int64_t>({lirs2, lru}, size));
+            return std::shared_ptr<AdaptCache<int64_t>>(new AdaptCache<int64_t>({lirs2, lru}, size));
           } else if (cache_name == "opt") {
             try {
               auto& dataset = std::get<Dataset<T>>(any_dataset);
