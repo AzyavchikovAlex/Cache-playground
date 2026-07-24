@@ -15,6 +15,7 @@ A project designed to analyze and visualize the performance of various caching a
 * **DLIRS cache**: dynamic LIRS cache ([DLIRS: Improving Low Inter-Reference Recency Set
   Cache Replacement Policy with Dynamics](https://www.systor.org/2018/pdf/systor18-4.pdf))
 * **LIRS2 cache**: [an Improved LIRS Replacement Algorithm](https://ranger.uta.edu/~sjiang/pubs/papers/zhong21-LIRS2.pdf)
+* **Adaptive Hybrid Cache**: An algorithm that dynamically switches between user-defined eviction policies at runtime ([Idea from LIRS2 article](https://ranger.uta.edu/~sjiang/pubs/papers/zhong21-LIRS2.pdf)) 
 * **OPT cache**: an offline, theoretically optimal cache algorithm used as a baseline
 
 ### Efficiency Metrics
