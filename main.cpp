@@ -2,15 +2,15 @@
 #include <format>
 #include <cmath>
 
-#include "CacheImplementations/LRUCache.h"
-#include "CacheImplementations/LFUCache.h"
-#include "CacheImplementations/LRFUCache.h"
-#include "CacheImplementations/adaptive_replacement_cache.h"
-#include "CacheImplementations/LIRSCache.h"
-#include "CacheImplementations/LIRS2Cache.h"
-#include "CacheImplementations/DLIRSCache.h"
-#include "CacheImplementations/OPTCache.h"
-#include "CacheImplementations/AdaptCache.h"
+#include "CacheImplementations/LRUPolicy.h"
+#include "CacheImplementations/LFUPolicy.h"
+#include "CacheImplementations/LRFUPolicy.h"
+#include "CacheImplementations/AdaptiveReplacementPolicy.h"
+#include "CacheImplementations/LIRSPolicy.h"
+#include "CacheImplementations/LIRS2Policy.h"
+#include "CacheImplementations/DLIRSPolicy.h"
+#include "CacheImplementations/OPTPolicy.h"
+#include "CacheImplementations/AdaptiveHybridPolicy.h"
 #include "Datasets/dataset_parser.h"
 #include "metrics.h"
 
@@ -82,29 +82,29 @@ int main(int argc, char* argv[]) {
     // }
 
     auto cache_factory =
-        [size, &cache_name, &any_dataset = dataset]<typename T>() -> AnyCache {
+        [size, &cache_name, &any_dataset = dataset]<typename T>() -> AnyPolicy {
           if (cache_name == "lru") {
             return std::shared_ptr<LRUPolicy<T>>(new LRUPolicy<T>(size));
           } else if (cache_name == "lfu") {
-            return std::shared_ptr<LFUCache<T>>(new LFUCache<T>(size));
+            return std::shared_ptr<LFUPolicy<T>>(new LFUPolicy<T>(size));
           } else if (cache_name == "lrfu") {
-            return std::shared_ptr<LRFUCache<T>>(new LRFUCache<T>(size));
+            return std::shared_ptr<LRFUPolicy<T>>(new LRFUPolicy<T>(size));
           } else if (cache_name == "arc") {
-            return std::shared_ptr<ARCache<T>>(new ARCache<T>(size));
+            return std::shared_ptr<AdaptiveReplacementPolicy<T>>(new AdaptiveReplacementPolicy<T>(size));
           } else if (cache_name == "lirs") {
-            return std::shared_ptr<LIRSCache<T>>(new LIRSCache<T>(size));
+            return std::shared_ptr<LIRSPolicy<T>>(new LIRSPolicy<T>(size));
           } else if (cache_name == "dlirs") {
-            return std::shared_ptr<DLIRSCache<T>>(new DLIRSCache<T>(size));
+            return std::shared_ptr<DLIRSPolicy<T>>(new DLIRSPolicy<T>(size));
           } else if (cache_name == "lirs2") {
             return std::shared_ptr<LIRS2Policy<T>>(new LIRS2Policy<T>(size));
           } else if (cache_name == "adapt-lirs2-lru") {
             auto lru = std::shared_ptr<LRUPolicy<int64_t>>(new LRUPolicy<int64_t>(size));
             auto lirs2 = std::shared_ptr<LIRS2Policy<int64_t>>(new LIRS2Policy<int64_t>(size));
-            return std::shared_ptr<AdaptCache<int64_t>>(new AdaptCache<int64_t>({lirs2, lru}, size));
+            return std::shared_ptr<AdaptiveHybridPolicy<int64_t>>(new AdaptiveHybridPolicy<int64_t>({lirs2, lru}, size));
           } else if (cache_name == "opt") {
             try {
               auto& dataset = std::get<Dataset<T>>(any_dataset);
-              return std::shared_ptr<OPTCache<T>>(new OPTCache<T>(size, dataset.keys.begin(), dataset.keys.end()));
+              return std::shared_ptr<OPTPolicy<T>>(new OPTPolicy<T>(size, dataset.keys.begin(), dataset.keys.end()));
             } catch (const std::bad_variant_access&) {
               throw std::runtime_error{"Mismatched types: variant does not contain the expected Dataset<T>"};
             }
@@ -113,7 +113,7 @@ int main(int argc, char* argv[]) {
               std::format("Unexpected cache name {}", cache_name)};
         };
 
-    auto m = MeasureCache(dataset, cache_factory);
+    auto m = MeasureCachePolicy(dataset, cache_factory);
 
     auto accuracy = m.GetAccuracy();
     std::cout << size << "\t" << cache_fraction << "\t" << accuracy << "\n";

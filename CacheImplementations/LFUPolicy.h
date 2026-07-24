@@ -3,11 +3,12 @@
 #include <cassert>
 #include <unordered_map>
 #include <format>
+#include <list>
 
 #include "cache_interface.h"
 
 template<typename K>
-class LFUCache : public KeyReplacementPolicy<K> {
+class LFUPolicy : public KeyReplacementPolicy<K> {
  private:
   struct BucketInfo {
     int64_t frequency{0};
@@ -50,14 +51,14 @@ class LFUCache : public KeyReplacementPolicy<K> {
   }
 
  public:
-  explicit LFUCache(size_t size) : max_size_(size) {
+  explicit LFUPolicy(size_t size) : max_size_(size) {
     if (size < 1) {
       throw std::runtime_error{
           std::format("Too small size (= {}) for LFU cache", size)};
     }
   }
 
-  K EvictKey() {
+  void EvictKey() {
     if (size_ == 0) {
       throw std::runtime_error{"Cannot evict key from empty cache"};
     }
@@ -72,7 +73,7 @@ class LFUCache : public KeyReplacementPolicy<K> {
     }
     keys_info_.erase(evicted_key);
     --size_;
-    return evicted_key;
+    this->evict_callback_(evicted_key);
   }
 
   [[nodiscard]] size_t Size() const {

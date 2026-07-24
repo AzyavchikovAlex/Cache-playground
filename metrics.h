@@ -21,19 +21,19 @@ struct CacheMetrics {
   }
 };
 
-template<typename CacheFactory>
-CacheMetrics MeasureCache(const AnyDataset& any_dataset,
-                          CacheFactory& create_cache) {
+template<typename PolicyFactory>
+CacheMetrics MeasureCachePolicy(const AnyDataset& any_dataset,
+                                PolicyFactory& create_policy) {
   CacheMetrics metrics;
-  std::visit([&create_cache, &metrics](const auto& dataset) -> void {
+  std::visit([&create_policy, &metrics](const auto& dataset) -> void {
     using T = typename decltype(dataset.keys)::value_type;
 
-    auto any_cache = create_cache.template operator()<T>();
-    std::visit([&dataset, &metrics](const auto& cache) -> void {
-      using CacheKeyType = typename std::decay_t<decltype(cache)>::element_type::KeyType;
+    auto any_policy = create_policy.template operator()<T>();
+    std::visit([&dataset, &metrics](const auto& policy) -> void {
+      using KeyType = typename std::decay_t<decltype(policy)>::element_type::KeyType;
 
-      if constexpr (std::is_same_v<T, CacheKeyType>) {
-        std::unordered_set<CacheKeyType> perfect_cache;
+      if constexpr (std::is_same_v<T, KeyType>) {
+        std::unordered_set<KeyType> perfect_cache;
         for (const auto& key : dataset.keys) {
           metrics.requests_count += 1;
           if (!perfect_cache.contains(key)) {
@@ -41,16 +41,16 @@ CacheMetrics MeasureCache(const AnyDataset& any_dataset,
             perfect_cache.insert(key);
           }
 
-          if (!cache->Contains(key)) {
+          if (!policy->Contains(key)) {
             metrics.cache_misses += 1;
           }
-          cache->Touch(key);
+          policy->Touch(key);
         }
       } else {
         throw std::runtime_error(
             "Runtime type mismatch between dataset and cache");
       }
-    }, any_cache);
+    }, any_policy);
   }, any_dataset);
 
   return metrics;

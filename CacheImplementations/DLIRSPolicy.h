@@ -10,16 +10,17 @@
 #include "cache_interface.h"
 
 template<typename K>
-class LIRSCache : public KeyReplacementPolicy<K> {
+class DLIRSPolicy : public KeyReplacementPolicy<K> {
  private:
   static constexpr size_t kMaxHistorySizeRatio{2};
   size_t max_hir_keys_count_{0};
   size_t max_lir_keys_count_{0};
   size_t lir_keys_count_{0};
-  const size_t max_history_size;
+  const size_t max_history_size_;
   enum class KeyState {
     LIR, // Low Inter-reference Recency
     HIR, // High Inter-reference Recency
+    HIR_FROM_LIR,
     DELETED,
   };
 
@@ -51,6 +52,8 @@ class LIRSCache : public KeyReplacementPolicy<K> {
         deleted_keys_.push_front(key);
         info.deleted_queue_it = deleted_keys_.begin();
       }
+
+      this->evict_callback_(key);
     }
   }
 
@@ -72,9 +75,10 @@ class LIRSCache : public KeyReplacementPolicy<K> {
       if (info.state == KeyState::LIR) {
         hir_queue_.push_front(key);
         info.queue_it = hir_queue_.begin();
-        info.state = KeyState::HIR;
+        info.state = KeyState::HIR_FROM_LIR;
         --lir_keys_count_;
-      } else if (info.state == KeyState::HIR) {
+      } else if (info.state == KeyState::HIR ||
+          info.state == KeyState::HIR_FROM_LIR) {
         assert(info.queue_it.has_value());
       } else if (info.state == KeyState::DELETED) {
         assert(info.queue_it == std::nullopt);
@@ -85,7 +89,7 @@ class LIRSCache : public KeyReplacementPolicy<K> {
     }
 
     // remove deleted
-    while (keys_info_.size() > max_history_size) {
+    while (keys_info_.size() > max_history_size_) {
       assert(!deleted_keys_.empty());
       K oldest_deleted_key = deleted_keys_.back();
       deleted_keys_.pop_back();
@@ -101,6 +105,22 @@ class LIRSCache : public KeyReplacementPolicy<K> {
     }
   }
 
+  void RebalanceSizes(KeyState hit_state) {
+    if (hit_state == KeyState::HIR_FROM_LIR) {
+      // inc lir stack size for more hits
+      if (max_hir_keys_count_ > 1) {
+        --max_hir_keys_count_;
+        ++max_lir_keys_count_;
+      }
+    } else if (hit_state == KeyState::DELETED) {
+      // inc hir queue for more hits (need more time for deletion)
+      if (max_lir_keys_count_ > 1) {
+        --max_lir_keys_count_;
+        ++max_hir_keys_count_;
+      }
+    }
+  }
+
   void TouchInternal(const K& key, KeyInfo& info) {
     // put to front of stack
     bool was_in_stack = info.stack_it.has_value();
@@ -111,6 +131,8 @@ class LIRSCache : public KeyReplacementPolicy<K> {
       info.stack_it = lir_stack_.begin();
     }
 
+    RebalanceSizes(info.state);
+
     if (was_in_stack && info.state != KeyState::LIR) {
       if (info.state == KeyState::DELETED) {
         deleted_keys_.erase(info.deleted_queue_it.value());
@@ -118,6 +140,8 @@ class LIRSCache : public KeyReplacementPolicy<K> {
       }
       info.state = KeyState::LIR;
       ++lir_keys_count_;
+    } else if (!was_in_stack && info.state == KeyState::HIR_FROM_LIR) {
+      info.state = KeyState::HIR;
     }
 
     if (info.queue_it.has_value()) {
@@ -139,13 +163,13 @@ class LIRSCache : public KeyReplacementPolicy<K> {
   }
 
  public:
-  explicit LIRSCache(size_t size) :
+  explicit DLIRSPolicy(size_t size) :
       max_hir_keys_count_(std::max(size_t(1), size_t(size * 0.1))),
       max_lir_keys_count_(size - max_hir_keys_count_),
-      max_history_size(kMaxHistorySizeRatio * size) {
+      max_history_size_(kMaxHistorySizeRatio * size) {
     if (size < 2) {
       throw std::runtime_error{
-          std::format("Too small size (= {}) for DLIRSCache cache", size)};
+          std::format("Too small (= {}) size for DLIRSCache cache", size)};
     }
   }
 
@@ -180,7 +204,7 @@ class LIRSCache : public KeyReplacementPolicy<K> {
   }
 
   void Resize(size_t new_size) override {
-    if (new_size != max_hir_keys_count_ + max_lir_keys_count_) {
+    if (new_size != max_lir_keys_count_ + max_hir_keys_count_) {
       throw std::runtime_error{"Not implemented"};
     }
   }

@@ -27,7 +27,7 @@ class KeyReplacementPolicy {
 };
 
 
-using AnyCache = std::variant<
+using AnyPolicy = std::variant<
     std::shared_ptr<KeyReplacementPolicy<int64_t>>,
     std::shared_ptr<KeyReplacementPolicy<std::string>>
 >;

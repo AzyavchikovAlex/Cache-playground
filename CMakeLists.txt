@@ -15,16 +15,16 @@ add_executable(Cache
         Datasets/dataset_parser.h
         Datasets/dataset.h
         CacheImplementations/cache_interface.h
-        CacheImplementations/LRUCache.h
-        CacheImplementations/LFUCache.h
-        CacheImplementations/adaptive_replacement_cache.h
-        CacheImplementations/LIRSCache.h
+        CacheImplementations/LRUPolicy.h
+        CacheImplementations/LFUPolicy.h
+        CacheImplementations/AdaptiveReplacementPolicy.h
+        CacheImplementations/LIRSPolicy.h
 )
 
-#if(MSVC)
-#    target_compile_options(Cache PRIVATE /O2 /Oi /Ot /GL)
-#    target_link_options(Cache PRIVATE /LTCG)
-#else()
-#    target_compile_options(Cache PRIVATE -O3 -march=native -flto)
-#    target_link_options(Cache PRIVATE -flto)
-#endif()
+if(MSVC)
+    target_compile_options(Cache PRIVATE /O2 /Oi /Ot /GL)
+    target_link_options(Cache PRIVATE /LTCG)
+else()
+    target_compile_options(Cache PRIVATE -O3 -march=native -flto)
+    target_link_options(Cache PRIVATE -flto)
+endif()

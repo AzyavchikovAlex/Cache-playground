@@ -5,7 +5,7 @@
 #include "cache_interface.h"
 
 template<typename K>
-class AdaptCache : public KeyReplacementPolicy<K> {
+class AdaptiveHybridPolicy : public KeyReplacementPolicy<K> {
  private:
   struct PolicyInfo {
     std::shared_ptr<KeyReplacementPolicy<K>> policy;
@@ -48,6 +48,7 @@ class AdaptCache : public KeyReplacementPolicy<K> {
       for (auto& another_info : policies_) {
         another_info.ghost_keys.erase(erasing_key);
       }
+      this->evict_callback_(erasing_key);
     });
   }
 
@@ -87,7 +88,6 @@ class AdaptCache : public KeyReplacementPolicy<K> {
       }
       if (winner != main_policy_ &&
           policies_[winner].wins_count >= kMinWinsCount) {
-        std::cerr << "SWITCH\t" << winner << "\n";
         // policies switch
         SetSecondaryPolicyEvictCallback(main_policy_);
         SetMainPolicyEvictCallback(winner);
@@ -102,9 +102,9 @@ class AdaptCache : public KeyReplacementPolicy<K> {
   }
 
  public:
-  explicit AdaptCache(std::initializer_list<std::shared_ptr<KeyReplacementPolicy<
-      K>>> policies,
-                      size_t cache_size) :
+  explicit AdaptiveHybridPolicy(
+      std::initializer_list<std::shared_ptr<KeyReplacementPolicy<K>>> policies,
+      size_t cache_size) :
       max_cache_size_(cache_size),
       switch_period_(std::max<size_t>(cache_size * kSwitchPeriodRatio,
                                       kMinSwitchPeriod)) {
@@ -155,6 +155,7 @@ class AdaptCache : public KeyReplacementPolicy<K> {
       for (auto& info : policies_) {
         info.ghost_keys.erase(erasing_key);
       }
+      this->evict_callback_(erasing_key);
     }
 
     CompleteEpoch();

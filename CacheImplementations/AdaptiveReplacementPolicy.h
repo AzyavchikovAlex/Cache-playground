@@ -4,28 +4,16 @@
 #include <format>
 
 #include "cache_interface.h"
-#include "LRUCache.h"
+#include "LRUPolicy.h"
 
 template<typename K>
-class ARCache : public KeyReplacementPolicy<K> {
+class AdaptiveReplacementPolicy : public KeyReplacementPolicy<K> {
   size_t lru_max_size_;
   size_t second_chance_max_size_;
   LRUPolicy<K> lru_cache_;
   LRUPolicy<K> lru_cache_history_;
   LRUPolicy<K> second_chance_cache_;
   LRUPolicy<K> second_chance_cache_history_;
-
-  void SetProperCacheSizes() {
-    while (lru_cache_.Size() > lru_max_size_) {
-      lru_cache_history_.Touch(lru_cache_.EvictKey());
-    }
-    lru_cache_.Resize(lru_max_size_);
-
-    while (second_chance_cache_.Size() > second_chance_max_size_) {
-      second_chance_cache_history_.Touch(second_chance_cache_.EvictKey());
-    }
-    second_chance_cache_.Resize(second_chance_max_size_);
-  }
 
   void AdaptSizes(bool hit_in_lru) {
     if (hit_in_lru) {
@@ -45,42 +33,36 @@ class ARCache : public KeyReplacementPolicy<K> {
       lru_max_size_ -= delta;
       second_chance_max_size_ += delta;
     }
-    SetProperCacheSizes();
-  }
-
-  void LRUInsert(const K& key) {
-    if (lru_cache_.Size() >= lru_max_size_) {
-      assert(lru_cache_.Size() == lru_max_size_);
-      lru_cache_history_.Touch(lru_cache_.EvictKey());
-    }
-    lru_cache_.Touch(key);
-  }
-
-  void SecondChanceInsert(const K& key) {
-    if (second_chance_cache_.Size() >= second_chance_max_size_) {
-      assert(second_chance_cache_.Size() == second_chance_max_size_);
-      second_chance_cache_history_.Touch(second_chance_cache_.EvictKey());
-    }
-    second_chance_cache_.Touch(key);
+    lru_cache_.Resize(lru_max_size_);
+    second_chance_cache_.Resize(second_chance_max_size_);
   }
 
  public:
-  explicit ARCache(size_t size) : lru_max_size_(size / 2),
-                                  second_chance_max_size_(size - lru_max_size_),
-                                  lru_cache_(lru_max_size_),
-                                  lru_cache_history_(size),
-                                  second_chance_cache_(second_chance_max_size_),
-                                  second_chance_cache_history_(size) {
+  explicit AdaptiveReplacementPolicy(size_t size) : lru_max_size_(size / 2),
+                                                    second_chance_max_size_(size - lru_max_size_),
+                                                    lru_cache_(lru_max_size_),
+                                                    lru_cache_history_(size),
+                                                    second_chance_cache_(second_chance_max_size_),
+                                                    second_chance_cache_history_(size) {
     if (size < 2) {
       throw std::runtime_error{
           std::format("Too small size (= {}) for ARCAche", size)};
     }
+    lru_cache_.SetEvictCallback([this](const K& key) {
+      lru_cache_history_.Touch(key);
+      this->evict_callback_(key);
+    });
+    second_chance_cache_.SetEvictCallback([this](const K& key) {
+      second_chance_cache_history_.Touch(key);
+      this->evict_callback_(key);
+    });
   }
 
   void Touch(const K& key) override {
     if (lru_cache_.Contains(key)) {
       lru_cache_.Erase(key);
-      SecondChanceInsert(key);
+      lru_cache_history_.Erase(key);
+      second_chance_cache_.Touch(key);
       return;
     }
 
@@ -102,11 +84,11 @@ class ARCache : public KeyReplacementPolicy<K> {
       } else {
         second_chance_cache_history_.Erase(key);
       }
-      SecondChanceInsert(key);
+      second_chance_cache_.Touch(key);
       return;
     }
 
-    LRUInsert(key);
+    lru_cache_.Touch(key);
   }
 
   bool Contains(const K& key) const override {

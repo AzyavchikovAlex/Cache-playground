@@ -6,16 +6,13 @@
 #include <list>
 #include <stdexcept>
 #include <unordered_map>
-#include <unordered_set>
 #include <set>
-#include <vector>
-#include <queue>
 
 #include "cache_interface.h"
 
 // offline algo, that requires future knowledge in constructor
 template<typename K>
-class OPTCache : public KeyReplacementPolicy<K> {
+class OPTPolicy : public KeyReplacementPolicy<K> {
  private:
   std::unordered_map<K, std::vector<int64_t>> future_accesses_;
   struct KeyInfo {
@@ -24,16 +21,18 @@ class OPTCache : public KeyReplacementPolicy<K> {
 
     auto operator<=>(const KeyInfo&) const = default;
   };
-  std::unordered_map<K, typename std::multiset<KeyInfo>::iterator> keys_info_;
-  std::multiset<KeyInfo, std::greater<KeyInfo>> cache_;
-  size_t max_size{0};
+  std::unordered_map<K, typename std::set<KeyInfo>::iterator> keys_info_;
+  std::set<KeyInfo, std::greater<KeyInfo>> cache_;
+  size_t max_size_{0};
 
  private:
 
   void PruneCache() {
-    if (cache_.size() >= max_size) {
-      keys_info_.erase(cache_.begin()->key);
+    if (cache_.size() >= max_size_) {
+      K erasing_key = cache_.begin()->key;
+      keys_info_.erase(erasing_key);
       cache_.erase(cache_.begin());
+      this->evict_callback_(erasing_key);
     }
   }
 
@@ -53,9 +52,10 @@ class OPTCache : public KeyReplacementPolicy<K> {
     }
 
     // do nothing if the object has not been accessed for a long time
-    if (cache_.size() == max_size
+    if (cache_.size() == max_size_
         && next_access >= cache_.begin()->next_access) {
       keys_info_.erase(key);
+      this->evict_callback_(key);
       return;
     }
 
@@ -63,18 +63,19 @@ class OPTCache : public KeyReplacementPolicy<K> {
     PruneCache();
 
     // insert
-    auto cache_it = cache_.insert(KeyInfo{
+    auto [cache_it, inserted] = cache_.insert(KeyInfo{
         .next_access = next_access,
         .key = key,
     });
+    assert(inserted);
     keys_info_[key] = cache_it;
   }
 
  public:
-  explicit OPTCache(size_t size,
-                    const auto key_sequence_begin,
-                    const auto key_sequence_end)
-      : max_size(size) {
+  explicit OPTPolicy(size_t size,
+                     const auto key_sequence_begin,
+                     const auto key_sequence_end)
+      : max_size_(size) {
     if (size == 0) {
       throw std::runtime_error{"Zero size for OPT cache is invalid"};
     }
@@ -83,10 +84,7 @@ class OPTCache : public KeyReplacementPolicy<K> {
       static_assert(std::is_same_v<K, std::remove_cvref_t<decltype(*it)>>,
                     "Iterator must point to the same type as T");
 
-      if (auto
-            [sequence_it, ok] = future_accesses_.insert({*it, {time}}); !ok) {
-        sequence_it->second.push_back(time);
-      }
+      future_accesses_[*it].push_back(time);
       ++time;
     }
 
