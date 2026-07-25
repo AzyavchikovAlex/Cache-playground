@@ -1,6 +1,7 @@
 #include <iostream>
 #include <format>
 #include <cmath>
+#include <regex>
 
 #include "CacheImplementations/LRUPolicy.h"
 #include "CacheImplementations/LFUPolicy.h"
@@ -16,10 +17,6 @@
 
 const double kMaxCacheFraction = 0.02;
 const double kMinCacheFraction = 0.0008;
-
-std::unordered_set<std::string> correct_cache_names = {
-    "lru", "lfu", "lrfu", "arc", "lirs", "dlirs", "lirs2", "opt", "adapt-lirs2-lru",
-};
 
 std::vector<size_t> GenerateCacheSizes(size_t min_size,
                                        size_t max_size,
@@ -65,10 +62,6 @@ int main(int argc, char* argv[]) {
   std::string cache_name = argv[1];
   std::string dataset_path = argv[2];
 
-  if (!correct_cache_names.contains(cache_name)) {
-    throw std::runtime_error{std::format("Unknown cache name: {}", cache_name)};
-  }
-
   auto dataset = ParseDataset(dataset_path);
   size_t dataset_size = GetDatasetSize(dataset);
   size_t max_size = std::ceil(dataset_size * kMaxCacheFraction);
@@ -77,9 +70,6 @@ int main(int argc, char* argv[]) {
 
   for (auto size : testing_sizes) {
     double cache_fraction = double(size) / double(dataset_size);
-    // if (cache_fraction > kMaxCacheFraction) {
-    //   break;
-    // }
 
     auto cache_factory =
         [size, &cache_name, &any_dataset = dataset]<typename T>() -> AnyPolicy {
@@ -87,10 +77,16 @@ int main(int argc, char* argv[]) {
             return std::shared_ptr<LRUPolicy<T>>(new LRUPolicy<T>(size));
           } else if (cache_name == "lfu") {
             return std::shared_ptr<LFUPolicy<T>>(new LFUPolicy<T>(size));
+          } else if (std::regex_match(cache_name,
+                                      std::regex(R"(^lfu-\d+$)"))) {
+            auto frequency_capacity = std::stoll(cache_name.substr(4));
+            return std::shared_ptr<LFUPolicy<T>>(
+                new LFUPolicy<T>(size, frequency_capacity));
           } else if (cache_name == "lrfu") {
             return std::shared_ptr<LRFUPolicy<T>>(new LRFUPolicy<T>(size));
           } else if (cache_name == "arc") {
-            return std::shared_ptr<AdaptiveReplacementPolicy<T>>(new AdaptiveReplacementPolicy<T>(size));
+            return std::shared_ptr<AdaptiveReplacementPolicy<T>>(
+                new AdaptiveReplacementPolicy<T>(size));
           } else if (cache_name == "lirs") {
             return std::shared_ptr<LIRSPolicy<T>>(new LIRSPolicy<T>(size));
           } else if (cache_name == "dlirs") {
@@ -98,15 +94,22 @@ int main(int argc, char* argv[]) {
           } else if (cache_name == "lirs2") {
             return std::shared_ptr<LIRS2Policy<T>>(new LIRS2Policy<T>(size));
           } else if (cache_name == "adapt-lirs2-lru") {
-            auto lru = std::shared_ptr<LRUPolicy<int64_t>>(new LRUPolicy<int64_t>(size));
-            auto lirs2 = std::shared_ptr<LIRS2Policy<int64_t>>(new LIRS2Policy<int64_t>(size));
-            return std::shared_ptr<AdaptiveHybridPolicy<int64_t>>(new AdaptiveHybridPolicy<int64_t>({lirs2, lru}, size));
+            auto lru = std::shared_ptr<LRUPolicy<int64_t>>
+                (new LRUPolicy<int64_t>(size));
+            auto lirs2 = std::shared_ptr<LIRS2Policy<int64_t>>
+                (new LIRS2Policy<int64_t>(size));
+            return std::shared_ptr<AdaptiveHybridPolicy<int64_t>>
+                (new AdaptiveHybridPolicy<int64_t>({lirs2, lru},
+                                                   size));
           } else if (cache_name == "opt") {
             try {
               auto& dataset = std::get<Dataset<T>>(any_dataset);
-              return std::shared_ptr<OPTPolicy<T>>(new OPTPolicy<T>(size, dataset.keys.begin(), dataset.keys.end()));
+              return std::shared_ptr<OPTPolicy<T>>(new OPTPolicy<T>(size,
+                                                                    dataset.keys.begin(),
+                                                                    dataset.keys.end()));
             } catch (const std::bad_variant_access&) {
-              throw std::runtime_error{"Mismatched types: variant does not contain the expected Dataset<T>"};
+              throw std::runtime_error{
+                  "Mismatched types: variant does not contain the expected Dataset<T>"};
             }
           }
           throw std::runtime_error{

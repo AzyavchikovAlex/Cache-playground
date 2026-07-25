@@ -21,6 +21,7 @@ class LFUPolicy : public KeyReplacementPolicy<K> {
   std::list<BucketInfo> buckets_;
   std::unordered_map<K, KeyInfo> keys_info_;
   int64_t zero_frequency_{0};
+  int64_t frequency_capacity_{1};
   size_t max_size_{0};
   size_t size_{0};
 
@@ -29,6 +30,13 @@ class LFUPolicy : public KeyReplacementPolicy<K> {
     auto& info = info_it->second;
     int64_t new_frequency = info.bucket->frequency + 1;
     assert(new_frequency > zero_frequency_);
+    if (new_frequency > zero_frequency_ + frequency_capacity_) {
+      // put to front of current bucket (LRU policy inside bucket)
+      info.bucket->keys.splice(info.bucket->keys.begin(),
+                               info.bucket->keys,
+                               info.position);
+      return;
+    }
 
     // create (if needed) next bucket and move to it
     auto destination_bucket = std::next(info.bucket);
@@ -51,10 +59,16 @@ class LFUPolicy : public KeyReplacementPolicy<K> {
   }
 
  public:
-  explicit LFUPolicy(size_t size) : max_size_(size) {
+  explicit LFUPolicy(size_t size, int64_t frequency_capacity = 65536) :
+      max_size_(size),
+      frequency_capacity_(frequency_capacity) {
     if (size < 1) {
       throw std::runtime_error{
           std::format("Too small size (= {}) for LFU cache", size)};
+    }
+    if (frequency_capacity < 1) {
+      throw std::runtime_error{
+          std::format("Invalid frequency_capacity {}", frequency_capacity)};
     }
   }
 
