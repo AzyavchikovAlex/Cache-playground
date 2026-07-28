@@ -11,16 +11,17 @@ class AdaptiveHybridPolicy : public KeyReplacementPolicy<K> {
     std::shared_ptr<KeyReplacementPolicy<K>> policy;
     std::unordered_set<K> ghost_keys;
     int64_t hit_count{0};
-    int64_t wins_count{0};
+    double wins_count{0};
   };
 
   std::vector<PolicyInfo> policies_;
   std::unordered_set<K> data_;
   size_t max_cache_size_{1};
   const double kSwitchPeriodRatio{0.2};
-  const size_t kMinSwitchPeriod{32};
+  const size_t kMinSwitchPeriod{64};
   const double kSwitchThresholdRatio{0.05};
-  const size_t kMinWinsCount{5};
+  const double kMinSwitchThresholdRatio{0.001};
+  const double kMinWinsCount{4};
   int64_t epoch_{0};
   size_t switch_period_{kMinSwitchPeriod};
   size_t main_policy_{0};
@@ -78,11 +79,14 @@ class AdaptiveHybridPolicy : public KeyReplacementPolicy<K> {
       double win_ratio =
           (policies_[winner].hit_count - policies_[main_policy_].hit_count) /
               static_cast<double>(switch_period_);
-      if (win_ratio >= kSwitchThresholdRatio) {
-        policies_[winner].wins_count += 1;
+      if (win_ratio >= kMinSwitchThresholdRatio) {
+        double delta = std::min<double>((win_ratio - kMinSwitchThresholdRatio) / (kSwitchThresholdRatio - kMinSwitchThresholdRatio), 1);
+        policies_[winner].wins_count += delta;
+        policies_[winner].wins_count = std::min(policies_[winner].wins_count, kMinWinsCount);
         for (size_t i = 0; i < policies_.size(); ++i) {
           if (i != winner) {
-            policies_[i].wins_count = 0;
+            policies_[i].wins_count -= delta;
+            policies_[i].wins_count = std::max<double>(policies_[i].wins_count, 0);
           }
         }
       }
