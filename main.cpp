@@ -101,6 +101,14 @@ int main(int argc, char* argv[]) {
             return std::shared_ptr<AdaptiveHybridPolicy<int64_t>>
                 (new AdaptiveHybridPolicy<int64_t>({lirs2, lru},
                                                    size));
+          } else if (cache_name == "adapt-lru-lirs2") {
+            auto lru = std::shared_ptr<LRUPolicy<int64_t>>
+                (new LRUPolicy<int64_t>(size));
+            auto lirs2 = std::shared_ptr<LIRS2Policy<int64_t>>
+                (new LIRS2Policy<int64_t>(size));
+            return std::shared_ptr<AdaptiveHybridPolicy<int64_t>>
+                (new AdaptiveHybridPolicy<int64_t>({lru, lirs2},
+                                                   size));
           } else if (cache_name == "opt") {
             try {
               auto& dataset = std::get<Dataset<T>>(any_dataset);

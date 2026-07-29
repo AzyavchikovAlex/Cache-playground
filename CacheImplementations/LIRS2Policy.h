@@ -135,8 +135,8 @@ class LIRS2Policy : public KeyReplacementPolicy<K> {
   }
 
  public:
-  explicit LIRS2Policy(size_t size) :
-      max_hir_keys_count_(std::max(size_t(1), size_t(size * 0.1))),
+  explicit LIRS2Policy(size_t size, double lru_ratio = 0.1) :
+      max_hir_keys_count_(std::max(size_t(1), size_t(size * lru_ratio))),
       max_lir_keys_count_(size - max_hir_keys_count_) {
     if (size < 2) {
       throw std::runtime_error{
