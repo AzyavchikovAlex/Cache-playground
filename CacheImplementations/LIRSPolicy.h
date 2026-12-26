@@ -180,16 +180,6 @@ class LIRSPolicy : public KeyReplacementPolicy<K> {
         && info_it->second.state != KeyState::DELETED;
   }
 
-  void Resize(size_t new_size) override {
-    max_hir_keys_count_ = new_size * 0.1;
-    max_lir_keys_count_ = new_size - max_hir_keys_count_;
-    PruneStack();
-    PruneQueue();
-    // if (new_size != max_hir_keys_count_ + max_lir_keys_count_) {
-    //   throw std::runtime_error{"Not implemented"};
-    // }
-  }
-
   bool Erase(const K& key) {
     auto info_it = keys_info_.find(key);
     if (info_it == keys_info_.end()

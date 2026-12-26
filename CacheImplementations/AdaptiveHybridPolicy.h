@@ -130,7 +130,8 @@ class AdaptiveHybridPolicy : public KeyReplacementPolicy<K> {
       policies_.push_back(PolicyInfo{
           .policy = std::move(*it),
       });
-      policies_.back().policy->Resize(cache_size);
+      // TODO: add checks (now policies expected of correct size)
+      // policies_.back().policy->Resize(cache_size);
     }
 
     for (size_t i = 0; i < policies_.size(); ++i) {
@@ -179,11 +180,5 @@ class AdaptiveHybridPolicy : public KeyReplacementPolicy<K> {
 
   bool Contains(const K& key) const override {
     return data_.contains(key);
-  }
-
-  void Resize(size_t new_size) override {
-    if (new_size != max_cache_size_) {
-      throw std::runtime_error{"Not implemented"};
-    }
   }
 };

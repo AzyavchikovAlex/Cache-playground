@@ -18,7 +18,8 @@ class AdaptiveReplacementPolicy : public KeyReplacementPolicy<K> {
   void AdaptSizes(bool hit_in_lru) {
     if (hit_in_lru) {
       int delta = 1;
-      if (lru_cache_history_.Size() > 0 && second_chance_cache_history_.Size() > lru_cache_history_.Size()) {
+      if (lru_cache_history_.Size() > 0
+          && second_chance_cache_history_.Size() > lru_cache_history_.Size()) {
         delta = second_chance_cache_history_.Size() / lru_cache_history_.Size();
       }
       delta = std::min(delta, (int) second_chance_max_size_ - 1);
@@ -26,7 +27,8 @@ class AdaptiveReplacementPolicy : public KeyReplacementPolicy<K> {
       second_chance_max_size_ -= delta;
     } else {
       int delta = 1;
-      if (second_chance_cache_history_.Size() > 0 && lru_cache_history_.Size() > second_chance_cache_history_.Size()) {
+      if (second_chance_cache_history_.Size() > 0
+          && lru_cache_history_.Size() > second_chance_cache_history_.Size()) {
         delta = lru_cache_history_.Size() / second_chance_cache_history_.Size();
       }
       delta = std::min(delta, (int) lru_max_size_ - 1);
@@ -39,11 +41,14 @@ class AdaptiveReplacementPolicy : public KeyReplacementPolicy<K> {
 
  public:
   explicit AdaptiveReplacementPolicy(size_t size) : lru_max_size_(size / 2),
-                                                    second_chance_max_size_(size - lru_max_size_),
+                                                    second_chance_max_size_(
+                                                        size - lru_max_size_),
                                                     lru_cache_(lru_max_size_),
                                                     lru_cache_history_(size),
-                                                    second_chance_cache_(second_chance_max_size_),
-                                                    second_chance_cache_history_(size) {
+                                                    second_chance_cache_(
+                                                        second_chance_max_size_),
+                                                    second_chance_cache_history_(
+                                                        size) {
     if (size < 2) {
       throw std::runtime_error{
           std::format("Too small size (= {}) for ARCAche", size)};
@@ -93,12 +98,6 @@ class AdaptiveReplacementPolicy : public KeyReplacementPolicy<K> {
 
   bool Contains(const K& key) const override {
     return lru_cache_.Contains(key) || second_chance_cache_.Contains(key);
-  }
-
-  void Resize(size_t new_size) override {
-    if (new_size != lru_max_size_ + second_chance_max_size_) {
-      throw std::runtime_error{"Not implemented"};
-    }
   }
 
 };

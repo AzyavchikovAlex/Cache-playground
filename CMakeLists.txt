@@ -21,7 +21,6 @@ add_executable(Cache
         CacheImplementations/LIRSPolicy.h
 )
 
-# Подключение GoogleTest через FetchContent
 include(FetchContent)
 FetchContent_Declare(
         googletest
@@ -35,16 +34,16 @@ FetchContent_MakeAvailable(googletest)
 enable_testing()
 
 # Создаём исполняемый файл для тестов
-add_executable(CommonTests
+add_executable(Tests
         Tests/common_tests.cpp
         Tests/sequential_scans.cpp
         Tests/lru_tests.cpp
         Tests/lfu_tests.cpp
 )
-target_link_libraries(CommonTests PRIVATE GTest::gtest_main)
+target_link_libraries(Tests PRIVATE GTest::gtest_main)
 
 include(GoogleTest)
-gtest_discover_tests(CommonTests)
+gtest_discover_tests(Tests)
 
 
 #if(MSVC)

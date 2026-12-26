@@ -9,7 +9,6 @@
 
 #include "cache_interface.h"
 
-
 template<typename K>
 class LIRS2Policy : public KeyReplacementPolicy<K> {
  private:
@@ -172,14 +171,10 @@ class LIRS2Policy : public KeyReplacementPolicy<K> {
     PruneQueue();
   }
 
-
   bool Contains(const K& key) const override {
     auto info_it = keys_info_.find(key);
     return info_it != keys_info_.end()
         && info_it->second.state != KeyState::DELETED;
   }
 
-  void Resize(size_t new_size) override {
-    assert(new_size == max_lir_keys_count_ + max_hir_keys_count_);
-  }
 };

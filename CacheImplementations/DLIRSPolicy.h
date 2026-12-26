@@ -202,10 +202,4 @@ class DLIRSPolicy : public KeyReplacementPolicy<K> {
     return info_it != keys_info_.end()
         && info_it->second.state != KeyState::DELETED;
   }
-
-  void Resize(size_t new_size) override {
-    if (new_size != max_lir_keys_count_ + max_hir_keys_count_) {
-      throw std::runtime_error{"Not implemented"};
-    }
-  }
 };

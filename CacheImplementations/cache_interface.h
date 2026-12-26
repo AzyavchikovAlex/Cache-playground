@@ -22,8 +22,6 @@ class KeyReplacementPolicy {
 
   virtual void Touch(const K& key) = 0;
   virtual bool Contains(const K& key) const = 0;
-
-  virtual void Resize(size_t new_size) = 0;
 };
 
 

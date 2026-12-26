@@ -134,13 +134,13 @@ class LFUPolicy : public KeyReplacementPolicy<K> {
     return keys_info_.contains(key);
   }
 
-  void Resize(size_t new_size) override {
+  void Resize(size_t new_size) {
     if (new_size == 0) {
       throw std::runtime_error{"Zero new_size for LFU cache is invalid"};
     }
+    max_size_ = new_size;
     while (Size() > new_size) {
       EvictKey();
     }
-    max_size_ = new_size;
   }
 };

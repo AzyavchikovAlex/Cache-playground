@@ -41,7 +41,7 @@ class LRFUPolicy : public KeyReplacementPolicy<K> {
     return lru_cache_.Contains(key) || lfu_cache_.Contains(key);
   }
 
-  void Resize(size_t new_size) override {
+  void Resize(size_t new_size) {
     if (new_size < 2) {
       throw std::runtime_error{
           std::format("Too small size ({}) for LRFU cache", new_size)};

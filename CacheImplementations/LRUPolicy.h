@@ -39,7 +39,7 @@ class LRUPolicy : public KeyReplacementPolicy<K> {
     return keys.Contains(key);
   }
 
-  void Resize(size_t new_size) override {
+  void Resize(size_t new_size) {
     if (new_size == 0) {
       throw std::runtime_error{"Zero new_size for LRU cache is invalid"};
     }
