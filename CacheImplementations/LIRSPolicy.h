@@ -11,7 +11,7 @@
 
 template<typename K>
 class LIRSPolicy : public KeyReplacementPolicy<K> {
- private:
+ protected:
   static constexpr size_t kMaxHistorySizeRatio{2};
   size_t max_hir_keys_count_{0};
   size_t max_lir_keys_count_{0};
@@ -35,7 +35,7 @@ class LIRSPolicy : public KeyReplacementPolicy<K> {
   std::list<K> lir_stack_;
   std::list<K> deleted_keys_;
 
- private:
+ protected:
   void PruneQueue() {
     while (hir_queue_.size() > max_hir_keys_count_) {
       auto info_it = keys_info_.find(hir_queue_.back());
@@ -181,8 +181,44 @@ class LIRSPolicy : public KeyReplacementPolicy<K> {
   }
 
   void Resize(size_t new_size) override {
-    if (new_size != max_hir_keys_count_ + max_lir_keys_count_) {
-      throw std::runtime_error{"Not implemented"};
+    max_hir_keys_count_ = new_size * 0.1;
+    max_lir_keys_count_ = new_size - max_hir_keys_count_;
+    PruneStack();
+    PruneQueue();
+    // if (new_size != max_hir_keys_count_ + max_lir_keys_count_) {
+    //   throw std::runtime_error{"Not implemented"};
+    // }
+  }
+
+  bool Erase(const K& key) {
+    auto info_it = keys_info_.find(key);
+    if (info_it == keys_info_.end()
+        || info_it->second.state == KeyState::DELETED) {
+      return false;
     }
+    auto& info = info_it->second;
+
+    if (info.state == KeyState::LIR) {
+      this->lir_keys_count_ -= 1;
+      info.state = KeyState::DELETED;
+      deleted_keys_.push_front(key);
+      info.deleted_queue_it = deleted_keys_.begin();
+    } else if (info.state == KeyState::HIR) {
+      hir_queue_.erase(info.queue_it.value());
+      info.queue_it = std::nullopt;
+      if (!info.stack_it.has_value()) {
+        keys_info_.erase(info_it);
+      } else {
+        info.state = KeyState::DELETED;
+        deleted_keys_.push_front(key);
+        info.deleted_queue_it = deleted_keys_.begin();
+      }
+    }
+
+    this->evict_callback_(key);
+
+    PruneStack();
+    PruneQueue();
+    return true;
   }
 };

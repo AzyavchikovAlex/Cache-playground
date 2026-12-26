@@ -1,8 +1,11 @@
 #pragma once
 
+#include <memory>
 #include <unordered_set>
 
 #include "cache_interface.h"
+#include "LRUPolicy.h"
+#include "LIRS2Policy.h"
 
 template<typename K>
 class AdaptiveHybridPolicy : public KeyReplacementPolicy<K> {
@@ -80,13 +83,17 @@ class AdaptiveHybridPolicy : public KeyReplacementPolicy<K> {
           (policies_[winner].hit_count - policies_[main_policy_].hit_count) /
               static_cast<double>(switch_period_);
       if (win_ratio >= kMinSwitchThresholdRatio) {
-        double delta = std::min<double>((win_ratio - kMinSwitchThresholdRatio) / (kSwitchThresholdRatio - kMinSwitchThresholdRatio), 1);
+        double delta = std::min<double>((win_ratio - kMinSwitchThresholdRatio)
+                                            / (kSwitchThresholdRatio
+                                                - kMinSwitchThresholdRatio), 1);
         policies_[winner].wins_count += delta;
-        policies_[winner].wins_count = std::min(policies_[winner].wins_count, kMinWinsCount);
+        policies_[winner].wins_count =
+            std::min(policies_[winner].wins_count, kMinWinsCount);
         for (size_t i = 0; i < policies_.size(); ++i) {
           if (i != winner) {
             policies_[i].wins_count -= delta;
-            policies_[i].wins_count = std::max<double>(policies_[i].wins_count, 0);
+            policies_[i].wins_count =
+                std::max<double>(policies_[i].wins_count, 0);
           }
         }
       }
@@ -134,6 +141,11 @@ class AdaptiveHybridPolicy : public KeyReplacementPolicy<K> {
       }
     }
   }
+
+  explicit AdaptiveHybridPolicy(size_t cache_size) :
+      AdaptiveHybridPolicy({std::make_shared<LIRS2Policy<K>>(cache_size),
+                            std::make_shared<LRUPolicy<K>>(cache_size)},
+                           cache_size) {}
 
   void Touch(const K& key) override {
     bool is_present = data_.contains(key);
